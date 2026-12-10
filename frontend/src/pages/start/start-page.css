@@ -1,0 +1,37 @@
+.start-page {
+  background: var(--color-surface);
+}
+
+.start-page .login-card__header {
+  text-align: center;
+}
+
+.start-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.start-options__button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 56px;
+  border-radius: 16px;
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.start-options__button:hover {
+  background: var(--color-accent-blue);
+}
+
+@media (max-width: 600px) {
+  .start-options {
+    grid-template-columns: 1fr;
+  }
+}
