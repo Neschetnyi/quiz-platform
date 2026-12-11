@@ -17,12 +17,15 @@ class QuizAttemptRepository
     ) {
     }
 
-    public function createAttempt(
+
+
+    public function createOrReuseAttempt(
         string $quizCode,
         string $participantLogin,
         string $specialization,
         int $projectCount,
         array $questions,
+        callable $assertRetryAllowed,
         string $reservationScope = ''
     ): int {
         if (count($questions) !== 21) {
@@ -31,111 +34,232 @@ class QuizAttemptRepository
             );
         }
 
-        $this->pdo->beginTransaction();
+        $maxAttempts = 3;
 
-        try {
-            $statement = $this->pdo->prepare(
-                'INSERT INTO quiz_attempts (
-                    quiz_code,
-                    participant_login,
-                    participant_specialization,
-                    participant_project_count,
-                    started_at
-                ) VALUES (
-                    :quiz_code,
-                    :participant_login,
-                    :specialization,
-                    :project_count,
-                    NOW()
-                )'
-            );
+        for ($attemptNumber = 1; $attemptNumber <= $maxAttempts; $attemptNumber++) {
+            try {
+                $this->pdo->beginTransaction();
 
-            $statement->execute([
-                'quiz_code' => $quizCode,
-                'participant_login' => $participantLogin,
-                'specialization' => $specialization,
-                'project_count' => $projectCount,
-            ]);
-
-            $attemptId = (int) $this->pdo->lastInsertId();
-
-            $statement = $this->pdo->prepare(
-                'INSERT INTO quiz_attempt_reservations (
-                    quiz_code,
-                    participant_login,
-                    reservation_scope,
-                    attempt_id
-                ) VALUES (
-                    :quiz_code,
-                    :participant_login,
-                    :reservation_scope,
-                    :attempt_id
-                )'
-            );
-
-            $statement->execute([
-                'quiz_code' => $quizCode,
-                'participant_login' => $participantLogin,
-                'reservation_scope' => $reservationScope,
-                'attempt_id' => $attemptId,
-            ]);
-
-            $statement = $this->pdo->prepare(
-                'INSERT INTO quiz_attempt_questions (
-                    attempt_id,
-                    question_id,
-                    question_order,
-                    question_text,
-                    answers,
-                    right_answer,
-                    question_type
-                ) VALUES (
-                    :attempt_id,
-                    :question_id,
-                    :question_order,
-                    :question_text,
-                    :answers,
-                    :right_answer,
-                    :question_type
-                )'
-            );
-
-            foreach ($questions as $index => $question) {
-                $statement->execute([
-                    'attempt_id' => $attemptId,
-                    'question_id' => $question['id'],
-                    'question_order' => $index + 1,
-                    'question_text' => $question['question_text'],
-                    'answers' => $this->toJson($question['answers']),
-                    'right_answer' => $this->toJson($question['right_answer']),
-                    'question_type' => $question['question_type'],
-                ]);
-            }
-
-            $this->pdo->commit();
-
-            return $attemptId;
-        } catch (Throwable $exception) {
-            if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
-
-            if (
-                $exception instanceof PDOException
-                && str_contains(
-                    $exception->getMessage(),
-                    'uq_reservation_participant'
-                )
-            ) {
-                throw new RuntimeException(
-                    'Participant already has an attempt',
-                    0,
-                    $exception
+                $statement = $this->pdo->prepare(
+                    'SELECT
+                        reservation.id AS reservation_id,
+                        reservation.attempt_id,
+                        attempt.completed_at
+                    FROM quiz_attempt_reservations AS reservation
+                    INNER JOIN quiz_attempts AS attempt
+                        ON attempt.id = reservation.attempt_id
+                    WHERE reservation.quiz_code = :quiz_code
+                        AND reservation.participant_login = :participant_login
+                        AND reservation.reservation_scope = :reservation_scope
+                    FOR UPDATE'
                 );
-            }
 
-            throw $exception;
+                $statement->execute([
+                    'quiz_code' => $quizCode,
+                    'participant_login' => $participantLogin,
+                    'reservation_scope' => $reservationScope,
+                ]);
+
+                $reservation = $statement->fetch();
+
+                if ($reservation !== false) {
+                    $currentAttemptId = (int) $reservation['attempt_id'];
+
+                    if ($reservation['completed_at'] === null) {
+                        $this->pdo->commit();
+
+                        return $currentAttemptId;
+                    }
+
+                    $assertRetryAllowed($reservation);
+
+                    $attemptId = $this->insertAttemptWithQuestions(
+                        $quizCode,
+                        $participantLogin,
+                        $specialization,
+                        $projectCount,
+                        $questions
+                    );
+
+                    $statement = $this->pdo->prepare(
+                        'UPDATE quiz_attempt_reservations
+                        SET attempt_id = :attempt_id
+                        WHERE id = :reservation_id'
+                    );
+
+                    $statement->execute([
+                        'attempt_id' => $attemptId,
+                        'reservation_id' => $reservation['reservation_id'],
+                    ]);
+
+                    $this->pdo->commit();
+
+                    return $attemptId;
+                }
+
+                $attemptId = $this->insertAttemptWithQuestions(
+                    $quizCode,
+                    $participantLogin,
+                    $specialization,
+                    $projectCount,
+                    $questions
+                );
+
+                $statement = $this->pdo->prepare(
+                    'INSERT INTO quiz_attempt_reservations (
+                        quiz_code,
+                        participant_login,
+                        reservation_scope,
+                        attempt_id
+                    ) VALUES (
+                        :quiz_code,
+                        :participant_login,
+                        :reservation_scope,
+                        :attempt_id
+                    )'
+                );
+
+                $statement->execute([
+                    'quiz_code' => $quizCode,
+                    'participant_login' => $participantLogin,
+                    'reservation_scope' => $reservationScope,
+                    'attempt_id' => $attemptId,
+                ]);
+
+                $this->pdo->commit();
+
+                return $attemptId;
+            } catch (Throwable $exception) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+
+                if (!($exception instanceof PDOException)) {
+                    throw $exception;
+                }
+
+                $errorCode = $exception->errorInfo[1] ?? null;
+
+                $isRetryableConcurrencyError = (
+                    $errorCode === 1213
+                    || $errorCode === 1205
+                    || (
+                        $errorCode === 1062
+                        && str_contains(
+                            $exception->getMessage(),
+                            'uq_reservation_participant'
+                        )
+                    )
+                );
+
+                if (
+                    !$isRetryableConcurrencyError
+                    || $attemptNumber === $maxAttempts
+                ) {
+                    throw $exception;
+                }
+
+                usleep(50000 * $attemptNumber);
+            }
         }
+
+        throw new RuntimeException(
+            'Unable to create or retrieve an attempt'
+        );
+    }
+
+
+    private function insertAttemptWithQuestions(
+        string $quizCode,
+        string $participantLogin,
+        string $specialization,
+        int $projectCount,
+        array $questions
+    ): int {
+        $statement = $this->pdo->prepare(
+            'INSERT INTO quiz_attempts (
+                quiz_code,
+                participant_login,
+                participant_specialization,
+                participant_project_count,
+                started_at
+            ) VALUES (
+                :quiz_code,
+                :participant_login,
+                :specialization,
+                :project_count,
+                NOW()
+            )'
+        );
+
+        $statement->execute([
+            'quiz_code' => $quizCode,
+            'participant_login' => $participantLogin,
+            'specialization' => $specialization,
+            'project_count' => $projectCount,
+        ]);
+
+        $attemptId = (int) $this->pdo->lastInsertId();
+
+        $statement = $this->pdo->prepare(
+            'INSERT INTO quiz_attempt_questions (
+                attempt_id,
+                question_id,
+                question_order,
+                question_text,
+                answers,
+                right_answer,
+                question_type
+            ) VALUES (
+                :attempt_id,
+                :question_id,
+                :question_order,
+                :question_text,
+                :answers,
+                :right_answer,
+                :question_type
+            )'
+        );
+
+        foreach ($questions as $index => $question) {
+            $statement->execute([
+                'attempt_id' => $attemptId,
+                'question_id' => $question['id'],
+                'question_order' => $index + 1,
+                'question_text' => $question['question_text'],
+                'answers' => $this->toJson($question['answers']),
+                'right_answer' => $this->toJson($question['right_answer']),
+                'question_type' => $question['question_type'],
+            ]);
+        }
+
+        return $attemptId;
+    }
+
+
+
+    public function findSettingsByQuizCode(string $quizCode): array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT retry_period_days, timezone
+            FROM quiz_settings
+            WHERE quiz_code = :quiz_code
+            LIMIT 1'
+        );
+
+        $statement->execute([
+            'quiz_code' => $quizCode,
+        ]);
+
+        $settings = $statement->fetch();
+
+        if ($settings === false) {
+            throw new RuntimeException(
+                "Quiz settings not found for quiz '{$quizCode}'"
+            );
+        }
+
+        return $settings;
     }
 
     public function findByQuizCodeAndLogin(
@@ -419,7 +543,7 @@ class QuizAttemptRepository
                     score = :score,
                     max_score = :max_score,
                     passed = :passed,
-                    completed_at = NOW()
+                    completed_at = UTC_TIMESTAMP()
                 WHERE id = :attempt_id
                     AND completed_at IS NULL'
             );

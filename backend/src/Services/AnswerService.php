@@ -175,68 +175,72 @@ class AnswerService
         ];
     }
 
-    private function completeAttempt(
-        int $attemptId,
-        bool $lastAnswerIsCorrect
-    ): array {
-        $attempt = $this->attemptRepository->findByIdWithQuestions(
-            $attemptId
-        );
+private function completeAttempt(
+    int $attemptId,
+    bool $lastAnswerIsCorrect
+): array {
+    $attempt = $this->attemptRepository->findByIdWithQuestions(
+        $attemptId
+    );
 
-        if ($attempt === null) {
-            throw new RuntimeException('Attempt not found');
-        }
-
-        if (count($attempt['questions']) !== self::MAX_SCORE) {
-            throw new RuntimeException('Invalid attempt question count');
-        }
-
-        $correctAnswers = 0;
-        $answeredQuestions = 0;
-
-        foreach ($attempt['questions'] as $question) {
-            if ($question['participant_answer'] === null) {
-                continue;
-            }
-
-            $answeredQuestions++;
-
-            if ((int) $question['is_correct'] === 1) {
-                $correctAnswers++;
-            }
-        }
-
-        if ($answeredQuestions !== self::MAX_SCORE) {
-            throw new RuntimeException('Not all questions have been answered');
-        }
-
-        $score = (float) $correctAnswers;
-        $maxScore = (float) self::MAX_SCORE;
-        $percentage = ($score / $maxScore) * 100;
-        $passed = $percentage >= self::PASSING_PERCENTAGE;
-
-        $completed = $this->attemptRepository->completeAttempt(
-            $attemptId,
-            $score,
-            $maxScore,
-            $passed
-        );
-
-        if (!$completed) {
-            throw new RuntimeException('Attempt could not be completed');
-        }
-
-        return [
-            'status' => 'completed',
-            'is_correct' => $lastAnswerIsCorrect,
-            'result' => [
-                'score' => $score,
-                'max_score' => $maxScore,
-                'percentage' => round($percentage, 2),
-                'correct_answers' => $correctAnswers,
-                'total_questions' => self::MAX_SCORE,
-                'passed' => $passed,
-            ],
-        ];
+    if ($attempt === null) {
+        throw new RuntimeException('Attempt not found');
     }
+
+    if (count($attempt['questions']) !== self::MAX_SCORE) {
+        throw new RuntimeException('Invalid attempt question count');
+    }
+
+    $correctAnswers = 0;
+    $answeredQuestions = 0;
+    $incorrectQuestions = [];
+
+    foreach ($attempt['questions'] as $question) {
+        if ($question['participant_answer'] === null) {
+            continue;
+        }
+
+        $answeredQuestions++;
+
+        if ((int) $question['is_correct'] === 1) {
+            $correctAnswers++;
+        } else {
+            $incorrectQuestions[] = $question['question_text'];
+        }
+    }
+
+    if ($answeredQuestions !== self::MAX_SCORE) {
+        throw new RuntimeException('Not all questions have been answered');
+    }
+
+    $score = (float) $correctAnswers;
+    $maxScore = (float) self::MAX_SCORE;
+    $percentage = ($score / $maxScore) * 100;
+    $passed = $percentage >= self::PASSING_PERCENTAGE;
+
+    $completed = $this->attemptRepository->completeAttempt(
+        $attemptId,
+        $score,
+        $maxScore,
+        $passed
+    );
+
+    if (!$completed) {
+        throw new RuntimeException('Attempt could not be completed');
+    }
+
+    return [
+        'status' => 'completed',
+        'is_correct' => $lastAnswerIsCorrect,
+        'result' => [
+            'score' => $score,
+            'max_score' => $maxScore,
+            'percentage' => round($percentage, 2),
+            'correct_answers' => $correctAnswers,
+            'total_questions' => self::MAX_SCORE,
+            'passed' => $passed,
+            'incorrect_questions' => $incorrectQuestions,
+        ],
+    ];
+}
 }

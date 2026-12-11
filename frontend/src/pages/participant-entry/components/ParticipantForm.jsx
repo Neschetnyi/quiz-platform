@@ -1,8 +1,10 @@
-
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { createAttempt } from '../../../services/api'
 
 export default function ParticipantForm() {
+  const navigate = useNavigate()
+
   const [login, setLogin] = useState('')
   const [status, setStatus] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -25,10 +27,8 @@ export default function ParticipantForm() {
         project_count: 1,
       })
 
-      if (data.status === 'in_progress') {
-        setStatus('Попытка создана. Первый вопрос загружен.')
-      } else if (data.status === 'completed') {
-        setStatus('Тестирование уже завершено.')
+      if (data.status === 'in_progress' || data.status === 'completed') {
+        navigate('/test')
       } else {
         setStatus('Не удалось начать тестирование.')
       }

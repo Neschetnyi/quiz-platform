@@ -1,5 +1,5 @@
-
 import '../../styles/layout.css'
+import './participant-entry-page.css'
 import ParticipantForm from './components/ParticipantForm'
 
 export default function ParticipantEntryPage() {

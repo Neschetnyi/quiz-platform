@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Exceptions\RetryNotAllowedException;
 use App\Repositories\QuizAttemptRepository;
 use App\Services\AnswerService;
 use App\Services\QuizService;
@@ -69,6 +70,14 @@ class AttemptController
                 $specialization,
                 (int) $projectCount
             );
+        } catch (RetryNotAllowedException $exception) {
+            $this->respond([
+                'status' => 'error',
+                'code' => 'RETRY_NOT_ALLOWED',
+                'message' => $exception->getMessage(),
+            ], 429);
+
+            return;
         } catch (RuntimeException $exception) {
             $this->respond([
                 'status' => 'error',
@@ -91,6 +100,9 @@ class AttemptController
                     'score' => (float) $attemptData['attempt']['score'],
                     'max_score' => (float) $attemptData['attempt']['max_score'],
                     'passed' => (bool) $attemptData['attempt']['passed'],
+                    'incorrect_questions' => $this->getIncorrectQuestionTexts(
+                        $attemptData['questions']
+                    ),
                 ],
             ]);
 
@@ -163,6 +175,9 @@ class AttemptController
                     'score' => (float) $attempt['score'],
                     'max_score' => (float) $attempt['max_score'],
                     'passed' => (bool) $attempt['passed'],
+                    'incorrect_questions' => $this->getIncorrectQuestionTexts(
+                        $attemptData['questions']
+                    ),
                 ],
             ]);
 
@@ -283,6 +298,19 @@ class AttemptController
         }
 
         $this->respond($result);
+    }
+
+    private function getIncorrectQuestionTexts(array $questions): array
+    {
+        $incorrectQuestions = [];
+
+        foreach ($questions as $question) {
+            if ((int) $question['is_correct'] !== 1) {
+                $incorrectQuestions[] = $question['question_text'];
+            }
+        }
+
+        return $incorrectQuestions;
     }
 
     private function respond(array $data, int $statusCode = 200): void
