@@ -1,11 +1,14 @@
+
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createAttempt } from '../../../services/api'
+import { specializations } from '../../../constants/specializations'
 
 export default function ParticipantForm() {
   const navigate = useNavigate()
 
   const [login, setLogin] = useState('')
+  const [specialization, setSpecialization] = useState(specializations[0])
   const [status, setStatus] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -23,7 +26,7 @@ export default function ParticipantForm() {
     try {
       const data = await createAttempt({
         login: login.trim(),
-        specialization: 'Backend_TEST',
+        specialization,
         project_count: 1,
       })
 
@@ -33,6 +36,13 @@ export default function ParticipantForm() {
         setStatus('Не удалось начать тестирование.')
       }
     } catch (error) {
+      if (error.code === 'RETRY_NOT_ALLOWED') {
+        navigate('/test', {
+          state: { retryMessage: error.message },
+        })
+        return
+      }
+
       setStatus(error.message)
     } finally {
       setIsSubmitting(false)
@@ -52,13 +62,17 @@ export default function ParticipantForm() {
       />
 
       <label htmlFor="specialization">Специализация</label>
-      <select id="specialization" value="Backend_TEST" disabled>
-        <option value="Backend_TEST">Backend (тестовые данные)</option>
+      <select
+        id="specialization"
+        value={specialization}
+        onChange={(event) => setSpecialization(event.target.value)}
+      >
+        {specializations.map((item) => (
+          <option key={item} value={item}>
+            {item}
+          </option>
+        ))}
       </select>
-
-      <p className="login-form__hint">
-        Используется временная тестовая конфигурация: 1 проект, 21 вопрос.
-      </p>
 
       <button type="submit" disabled={isSubmitting}>
         {isSubmitting ? 'Загрузка...' : 'Начать тестирование'}

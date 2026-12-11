@@ -71,6 +71,17 @@ class AttemptController
                 (int) $projectCount
             );
         } catch (RetryNotAllowedException $exception) {
+            $existingAttempt = $this->quizService->findExistingAttempt($login);
+
+            if (
+                $existingAttempt !== null
+                && $existingAttempt['attempt']['completed_at'] !== null
+            ) {
+                session_regenerate_id(true);
+
+                $_SESSION['attempt_id'] = (int) $existingAttempt['attempt']['id'];
+            }
+
             $this->respond([
                 'status' => 'error',
                 'code' => 'RETRY_NOT_ALLOWED',

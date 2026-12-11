@@ -114,8 +114,10 @@ class QuizService
         }
     }
 
-    private function findExistingAttempt(string $participantLogin): ?array
+    public function findExistingAttempt(string $participantLogin): ?array
     {
+        $participantLogin = mb_strtolower(trim($participantLogin));
+
         $attempt = $this->attemptRepository->findByQuizCodeAndLogin(
             self::QUIZ_CODE,
             $participantLogin,

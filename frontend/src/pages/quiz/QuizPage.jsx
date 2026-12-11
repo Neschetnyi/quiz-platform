@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { getCurrentAttempt, submitAnswer } from '../../services/api'
 import QuestionCard from './components/QuestionCard'
 import AnswerOption from './components/AnswerOption'
@@ -11,6 +11,8 @@ const TOTAL_QUESTIONS = 21
 
 export default function QuizPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const retryMessage = location.state?.retryMessage ?? ''
 
   const [question, setQuestion] = useState(null)
   const [result, setResult] = useState(null)
@@ -160,6 +162,10 @@ export default function QuizPage() {
           >
             Завершить тестирование
           </button>
+
+          {retryMessage && (
+            <p className="quiz-card__status">{retryMessage}</p>
+          )}
         </section>
       </main>
     )
