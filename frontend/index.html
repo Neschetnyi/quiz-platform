@@ -4,11 +4,52 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#F2F7FF" />
     <title>Квиз-платформа</title>
+
+    <style>
+      html,
+      body {
+        width: 100%;
+        min-width: 320px;
+        min-height: 100%;
+        margin: 0;
+      }
+
+      body {
+        background: #F2F7FF;
+        font-family: Arial, sans-serif;
+      }
+
+      #root {
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
+
+      .initial-loader {
+        display: flex;
+        min-height: 100vh;
+        min-height: 100dvh;
+        justify-content: center;
+        align-items: center;
+        background: #F2F7FF;
+      }
+
+      .initial-loader__text {
+        font-size: 18px;
+        font-weight: 500;
+        color: #010712;
+      }
+    </style>
   </head>
+
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="initial-loader">
+        <p class="initial-loader__text"></p>
+      </div>
+    </div>
+
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -1,0 +1,11 @@
+mkdir -p duck_appear_frames
+
+ffmpeg -i duck_appear.mp4 \
+    -vsync 0 \
+    duck_appear_frames/frame_%04d.png
+
+ffmpeg -y -framerate 24 -start_number 1 -i frame_%04d.png \
+    -c:v libvpx-vp9 -pix_fmt yuva420p \
+    -auto-alt-ref 0 -b:v 0 -crf 30 \
+    duck_takes_books.webm
+

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getCurrentAttempt, submitAnswer } from '../../services/api'
+import { useApp } from '../../app/AppContext'
 import QuestionCard from './components/QuestionCard'
 import AnswerOption from './components/AnswerOption'
 import '../../styles/layout.css'
@@ -13,6 +14,7 @@ export default function QuizPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const retryMessage = location.state?.retryMessage ?? ''
+  const { setDuckState, setDuckItem } = useApp()
 
   const [question, setQuestion] = useState(null)
   const [result, setResult] = useState(null)
@@ -20,6 +22,16 @@ export default function QuizPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
+
+  function playResultAnimation(resultData) {
+    setDuckState(resultData.passed ? 'happy' : 'sad')
+  }
+
+  function handleFinish() {
+    setDuckItem('phones')
+    setDuckState('takeoff_phones')
+    navigate('/')
+  }
 
   useEffect(() => {
     async function loadAttempt() {
@@ -29,7 +41,9 @@ export default function QuizPage() {
         if (data.status === 'in_progress') {
           setQuestion(data.question)
         } else if (data.status === 'completed') {
-          setResult(data.result ?? data)
+          const resultData = data.result ?? data
+          setResult(resultData)
+          playResultAnimation(resultData)
         }
       } catch (error) {
         setError(error.message)
@@ -48,6 +62,8 @@ export default function QuizPage() {
 
     setIsSubmitting(true)
     setError('')
+    setDuckItem('phones')
+    setDuckState('thinking')
 
     try {
       const data = await submitAnswer({
@@ -60,6 +76,7 @@ export default function QuizPage() {
       } else if (data.status === 'completed') {
         setQuestion(null)
         setResult(data.result)
+        playResultAnimation(data.result)
       }
     } catch {
       try {
@@ -68,8 +85,10 @@ export default function QuizPage() {
         if (data.status === 'in_progress') {
           setQuestion(data.question)
         } else if (data.status === 'completed') {
+          const resultData = data.result ?? data
           setQuestion(null)
-          setResult(data.result ?? data)
+          setResult(resultData)
+          playResultAnimation(resultData)
         }
       } catch {
         setError(
@@ -158,7 +177,7 @@ export default function QuizPage() {
           <button
             className="quiz-card__finish-button"
             type="button"
-            onClick={() => navigate('/')}
+            onClick={handleFinish}
           >
             Завершить тестирование
           </button>

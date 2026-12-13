@@ -1,4 +1,7 @@
+
 .start-page {
+  align-items: flex-start;
+  padding-top: 12px;
   background: var(--color-surface);
 }
 
@@ -17,12 +20,16 @@
   justify-content: center;
   align-items: center;
   min-height: 56px;
+  padding: 0 16px;
+  border: none;
   border-radius: 16px;
   background: var(--color-primary);
   color: var(--color-white);
+  font-family: inherit;
   font-size: 17px;
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
   transition: background 0.2s ease;
 }
 

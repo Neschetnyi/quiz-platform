@@ -1,7 +1,8 @@
 
+import { Link } from 'react-router-dom'
+import { useApp } from '../../app/AppContext'
 import '../../styles/layout.css'
 import './games-page.css'
-import { Link } from 'react-router-dom'
 
 const games = [
   {
@@ -25,6 +26,13 @@ const games = [
 ]
 
 export default function GamesPage() {
+  const { setDuckItem, setDuckState } = useApp()
+
+  const handleBack = () => {
+    setDuckItem('none')
+    setDuckState('takeoff_gamepad')
+  }
+
   return (
     <main className="page">
       <section className="login-card games-card">
@@ -54,7 +62,11 @@ export default function GamesPage() {
           ))}
         </div>
 
-        <Link className="games-card__back" to="/">
+        <Link
+          className="games-card__back"
+          to="/"
+          onClick={handleBack}
+        >
           Назад
         </Link>
       </section>

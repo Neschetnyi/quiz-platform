@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createAttempt } from '../../../services/api'
 import { specializations } from '../../../constants/specializations'
+import { useApp } from '../../../app/AppContext'
 
 export default function ParticipantForm() {
   const navigate = useNavigate()
+  const { setDuckItem, setDuckState } = useApp()
 
   const [login, setLogin] = useState('')
   const [specialization, setSpecialization] = useState(specializations[0])
@@ -31,6 +33,8 @@ export default function ParticipantForm() {
       })
 
       if (data.status === 'in_progress' || data.status === 'completed') {
+        setDuckItem('phones')
+        setDuckState('takes_phones')
         navigate('/test')
       } else {
         setStatus('Не удалось начать тестирование.')

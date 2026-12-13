@@ -1,3 +1,4 @@
+
 @font-face {
   font-family: 'SB Sans Display';
   src: url('../assets/fonts/SBSansDisplay-Thin.ttf') format('truetype');
@@ -85,9 +86,14 @@
   box-sizing: border-box;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 html,
 body,
 #root {
+  width: 100%;
   min-width: 320px;
   min-height: 100%;
   margin: 0;
@@ -98,4 +104,27 @@ body {
   font-weight: 400;
   color: var(--color-text);
   background: var(--color-background);
+}
+
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.app__main {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.footer {
+  flex: 0 0 auto;
 }

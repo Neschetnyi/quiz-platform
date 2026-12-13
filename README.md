@@ -39,3 +39,4 @@ npm run dev
 ```bash
 npm run build
 ```
+php -S localhost:8000 -t backend/public
